@@ -239,6 +239,23 @@ test('two-stage buy skips the second part if the stock already reached +10% befo
   assert.match(st.stage2Note, /already reached \+10%/);
 });
 
+test('…unless that setting is switched off: then the second part is bought as usual', async () => {
+  const { ctx, a, ex, an } = await setup();
+  ctx.updateSettings({ confirmTrades: false, rules: { twoStage: { skipIfTargetHit: false } } });
+  quote(ctx, 101);
+  const [s] = an.rank([signal(a, 101)]);
+  await ex.consider(s);
+  await new Promise((r) => setTimeout(r, 20));
+  const pos0 = ctx.db.get("SELECT * FROM positions WHERE kind = 'paper'");
+  ctx.db.run('UPDATE positions SET highest = ? WHERE id = ?', pos0.entry_price * 1.105, pos0.id);
+  at(ctx, '15:15');
+  quote(ctx, 102.5, { volume: 400000 });
+  await ex.stageTwo();
+  const pos = ctx.db.get('SELECT * FROM positions WHERE id = ?', pos0.id);
+  assert.ok(pos.qty_initial > pos0.qty_initial, 'second part bought');
+  assert.equal(JSON.parse(pos.setup).stage, 2);
+});
+
 test('failed-breakout exit: closing back below the pivot sells early', async () => {
   const { ctx, a, ex, an } = await setup();
   ctx.updateSettings({ confirmTrades: false });

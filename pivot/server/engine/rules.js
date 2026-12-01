@@ -24,7 +24,7 @@ export const DEFAULT_RULES = {
   reentry: { enabled: true, windowDays: 10, maxPerSetup: 2 },
   slippagePct: 0.1, // paper-trading slippage per side
   confirm: DEFAULT_CONFIRM, // breakout confirmation checks (see confirm.js)
-  twoStage: { enabled: true, firstFraction: 0.5, addTime: '15:15' }, // half at the breakout, rest at 15:15 if it holds
+  twoStage: { enabled: true, firstFraction: 0.5, addTime: '15:15', skipIfTargetHit: true }, // half at the breakout, rest at 15:15 if it holds (not if it already reached the profit target)
   failedExit: { enabled: true, days: 2 }, // sell a new buy that closes back below the pivot within 2 days
   timeExit: { enabled: true, days: 7 }, // sell at the close if neither the stop nor the +10% target was hit within 7 trading days
   // Position sizing: 'percent' = positionPct of capital per stock; 'risk' = lose at most riskPct of capital

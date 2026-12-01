@@ -521,7 +521,7 @@ export class Executor {
       const done = (stage, note) => db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, stage, stage2Note: note }), row.id);
       // Already reached the +10% target since the first buy: the move has happened — don't add at a higher price
       const target = row.entry_price * (1 + (rules.partialAtPct || 10) / 100);
-      if (row.partial_done || (row.highest || 0) >= target) {
+      if (rules.twoStage?.skipIfTargetHit !== false && (row.partial_done || (row.highest || 0) >= target)) {
         done(0, `Second part skipped — already reached +${rules.partialAtPct || 10}% before ${s.addTime || '15:15'}`);
         this.log(`${row.symbol}: second part skipped — it already reached +${rules.partialAtPct || 10}% (high ₹${row.highest}) before ${s.addTime || '15:15'}`);
         continue;

@@ -163,9 +163,16 @@ export default function Settings({ query, section }) {
         )}
       </Group>
 
-      <Group title="Two-stage buy" footer="Half the position is bought at the confirmed breakout; the other half at 3:15 pm only if it is still above the pivot with good volume — and not if it already reached +10% earlier in the day.">
+      <Group title="Two-stage buy" footer="Half the position is bought at the confirmed breakout; the other half at 3:15 pm only if it is still above the pivot with good volume.">
         <Row icon={Zap} iconTone="butter" title="Two-stage buy" right={<Toggle checked={r.twoStage.enabled} onChange={(v) => save({ rules: { twoStage: { enabled: v } } })} />} />
         {r.twoStage.enabled && <Row title="First part" right={<NumberField value={Math.round(r.twoStage.firstFraction * 100)} onChange={(v) => save({ rules: { twoStage: { firstFraction: Math.min(0.9, Math.max(0.1, v / 100)) } } })} suffix="%" width="w-20" />} />}
+        {r.twoStage.enabled && (
+          <Row
+            title={`Skip if it already hit +${r.partialAtPct ?? 10}%`}
+            subtitle={`Don't buy the second part if the stock reached the +${r.partialAtPct ?? 10}% profit target before 3:15 pm`}
+            right={<Toggle checked={r.twoStage.skipIfTargetHit !== false} onChange={(v) => save({ rules: { twoStage: { skipIfTargetHit: v } } })} />}
+          />
+        )}
       </Group>
       <Group title="Market filter" footer="Based on the Nifty 50 trend and how many of the watched stocks are above their 50-day average.">
         <Row icon={Activity} iconTone="butter" title="In a market correction">
