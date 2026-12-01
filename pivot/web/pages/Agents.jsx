@@ -14,7 +14,7 @@ const SCHEDULE = [
   ['on breakout', 'Analyst', 'Rates the setup 0–100, applies the market filter and minimum score, ranks the best first'],
   ['on breakout', 'Executor', 'Sizes the trade (10% of capital), sets the stop (max 6%), asks for your approval, buys, places a backup GTT'],
   ['every second', 'Executor', 'Stop-loss · sell ⅓ at +10% · stop to breakeven · re-entry watch'],
-  ['15:15', 'Executor', 'Two-stage buy: adds the second half of today’s new positions if the breakout held'],
+  ['15:15', 'Executor', 'Two-stage buy: adds the second half of today’s new positions if the breakout held (skipped if it already reached +10%)'],
   ['15:20', 'Executor', 'Close check: failed breakouts (back below the pivot) are sold; time exit after 7 trading days without the stop or +10%; trailing exit below the 21-day EMA'],
   ['15:40', 'Parent', 'Fresh analysis for tomorrow, equity snapshot, evening report'],
 ];
