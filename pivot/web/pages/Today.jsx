@@ -357,6 +357,26 @@ function PortfolioHero({ d }) {
   );
 }
 
+/** What happened to the second part of a two-stage buy at 15:15 (skipped and why, added, or moved to tomorrow). */
+function SecondPartNote({ p }) {
+  if (!p.stage2Note || p.kind === 'probe') return null;
+  const added = p.stage === 2;
+  const waiting = p.stage === 1;
+  const at = p.addTime || '15:15';
+  const text = p.stage2Note
+    .replace(/^Second part (skipped\s*—\s*)?/i, '')
+    .replace(/^moved to tomorrow \S+\s*—\s*/i, '')
+    .replace(new RegExp(`\\s*before ${at}$`), '');
+  const tone = added ? 'bg-mint-soft text-mint' : waiting ? 'bg-card2 text-ink2' : 'bg-butter-soft text-butter';
+  const head = added ? `Second half added at ${at}` : waiting ? `Second half moved to tomorrow ${at}` : `Second half skipped at ${at}`;
+  return (
+    <div className={`mt-3 rounded-xl px-3 py-2 text-[14px] leading-snug ${tone}`}>
+      <span className="font-bold">{head}</span>
+      <span className="opacity-90"> — {added ? text.replace(/^Added /, 'bought ') : text.charAt(0).toLowerCase() + text.slice(1)}</span>
+    </div>
+  );
+}
+
 export function PositionCard({ p: base, actions }) {
   // Re-price the position every few seconds from the live Kite stream
   const q = useQuote(base.symbol);
@@ -390,6 +410,7 @@ export function PositionCard({ p: base, actions }) {
           <div className={`text-[15px] num font-semibold ${tone(p.totalPnl)}`}>{signed(p.totalPnl)}</div>
         </div>
       </div>
+      <SecondPartNote p={p} />
       <RiskBar stop={p.stop} entry={p.entryPrice} target={p.target} ltp={p.ltp} partialDone={p.partialDone} trail={p.trail} highest={p.highest} />
       {p.trail && !p.trail.active && <div className="mt-2 text-[12px] text-ink3">{p.trail.label}</div>}
       {actions}

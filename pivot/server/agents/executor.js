@@ -509,7 +509,14 @@ export class Executor {
     for (const row of db.all("SELECT * FROM positions WHERE status = 'open' AND kind IN ('paper','live')")) {
       const s = JSON.parse(row.setup || '{}');
       if (s.stage !== 1 || !s.plannedAdd) continue;
-      if (now - new Date(row.entry_ts) < 30 * 60000) continue; // bought in the last 30 min — check tomorrow
+      if (now - new Date(row.entry_ts) < 30 * 60000) {
+        // bought in the last 30 min — try again at the same time on the next trading day
+        if (!s.deferred) {
+          db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, deferred: true, stage2Note: `Second part moved to tomorrow ${s.addTime || '15:15'} — the first part was bought less than 30 minutes before` }), row.id);
+          this.log(`${row.symbol}: second part moved to tomorrow — the first part was bought less than 30 minutes ago`);
+        }
+        continue;
+      }
       const a = this.ctx.analysis?.get(row.symbol);
       const q = this.ctx.quotes.get(row.token);
       const ltp = q?.ltp;
@@ -549,7 +556,8 @@ export class Executor {
       if (row.kind === 'live') {
         const res = await this.ctx.liveBroker.execute({ symbol: row.symbol, side: 'BUY', qty: add, price: ltp * 1.002, tick: this.tickOf(row.symbol), getLtp: () => this.ltpOf(row.symbol), limitCap: zoneTop });
         if (!res.filledQty) {
-          done(0, `Second part not filled (${res.status})`);
+          done(0, `Second part not filled at Zerodha (${res.status})`);
+          this.log(`${row.symbol}: second part order was not filled at Zerodha (${res.status})`, 'warn');
           continue;
         }
         fillQty = res.filledQty;

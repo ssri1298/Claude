@@ -256,6 +256,23 @@ test('…unless that setting is switched off: then the second part is bought as 
   assert.equal(JSON.parse(pos.setup).stage, 2);
 });
 
+test('two-stage buy bought just before 15:15: moved to the next day with a note, not skipped', async () => {
+  const { ctx, a, ex, an } = await setup();
+  ctx.updateSettings({ confirmTrades: false });
+  quote(ctx, 101);
+  const [s] = an.rank([signal(a, 101)]);
+  await ex.consider(s);
+  await new Promise((r) => setTimeout(r, 20));
+  const pos0 = ctx.db.get("SELECT * FROM positions WHERE kind = 'paper'");
+  at(ctx, '15:15');
+  ctx.db.run('UPDATE positions SET entry_ts = ? WHERE id = ?', new Date(ctx.clock.now().getTime() - 10 * 60000).toISOString(), pos0.id);
+  quote(ctx, 102.5, { volume: 400000 });
+  await ex.stageTwo();
+  const st = JSON.parse(ctx.db.get('SELECT setup FROM positions WHERE id = ?', pos0.id).setup);
+  assert.equal(st.stage, 1, 'still waiting for the second part');
+  assert.match(st.stage2Note, /moved to tomorrow/);
+});
+
 test('failed-breakout exit: closing back below the pivot sells early', async () => {
   const { ctx, a, ex, an } = await setup();
   ctx.updateSettings({ confirmTrades: false });

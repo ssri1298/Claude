@@ -954,6 +954,7 @@ function positionsView(ctx, rows, withFills = false) {
       stage: setup.stage || 0,
       plannedAdd: setup.plannedAdd || 0,
       addTime: setup.addTime,
+      stage2Note: setup.stage2Note || null,
       value: round(r.qty_open * ltp),
       trail: r.status === 'open' ? trailInfo(ctx, r, ltp) : null,
     };
