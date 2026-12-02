@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, Check, X, AlertTriangle, Bell, Trash2, RotateCcw, HelpCircle, Clock } from 'lucide-react';
 import IntradayChart from '../components/IntradayChart.jsx';
 import { api, useApi, price, pct, istDateTime, niceDate } from '../lib.js';
@@ -10,13 +10,15 @@ import ScoreHistory from '../components/ScoreHistory.jsx';
 export default function Stock({ symbol }) {
   const { data, error } = useApi(`/stock/${symbol}`, { interval: 20000, events: ['positions'] });
   const [chart, setChart] = useState('daily');
+  const realPositions = useMemo(() => (data?.positions || []).filter((p) => p.kind !== 'probe'), [data?.positions]);
   if (error) return <Empty title="Stock not found" text={error} />;
   if (!data) return <Spinner />;
   const a = data.analysis;
   const v = a?.vcp || {};
   const live = data.live;
   const ltp = live?.ltp ?? a?.close;
-  const open = data.positions.filter((p) => p.status === 'open');
+  // Real trades first, then tracking-only (measurement) trades
+  const open = data.positions.filter((p) => p.status === 'open').sort((x, y) => (x.kind === 'probe') - (y.kind === 'probe'));
 
   return (
     <div className="space-y-6">
@@ -51,7 +53,7 @@ export default function Stock({ symbol }) {
             { value: 'intraday', label: '15-minute' },
           ]}
         />
-        {chart === 'daily' ? <PriceChart candles={data.candles} vcp={v.valid ? v : v.pivot ? v : null} positions={data.positions} buyZonePct={data.buyZonePct} symbol={symbol} /> : <IntradayChart symbol={symbol} />}
+        {chart === 'daily' ? <PriceChart candles={data.candles} vcp={v.valid ? v : v.pivot ? v : null} positions={realPositions} buyZonePct={data.buyZonePct} symbol={symbol} /> : <IntradayChart symbol={symbol} />}
       </Card>
 
       <WhyNot symbol={symbol} />

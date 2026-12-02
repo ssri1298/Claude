@@ -362,8 +362,15 @@ export function PositionCard({ p: base, actions }) {
   const q = useQuote(base.symbol);
   const p = q && base.status !== 'closed' ? { ...base, ltp: q.ltp, pnlPct: (q.ltp / base.entryPrice - 1) * 100, totalPnl: base.realized + base.qtyOpen * (q.ltp - base.entryPrice) } : base;
   const dir = useFlash(p.ltp);
+  const probe = p.kind === 'probe';
   return (
-    <Card className="p-5 min-w-0" onClick={actions ? undefined : () => go(`/stock/${p.symbol}`)}>
+    <Card className={`p-5 min-w-0 ${probe ? 'outline outline-2 outline-dashed outline-ink3/40 -outline-offset-2' : ''}`} onClick={actions ? undefined : () => go(`/stock/${p.symbol}`)}>
+      {probe && (
+        <div className="flex items-start gap-2 -mt-1 mb-3 rounded-xl bg-card2 px-3 py-2 text-[13px] text-ink2 leading-snug">
+          <Pill tone="butter" className="!text-[12px] !px-2 !py-0.5 shrink-0">Tracking only</Pill>
+          <span>Not a real trade — no money used. A pretend buy at the first tick above the pivot, to measure whether the breakout checks help.</span>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
