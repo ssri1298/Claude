@@ -512,7 +512,7 @@ export class Executor {
       if (now - new Date(row.entry_ts) < 30 * 60000) {
         // bought in the last 30 min — try again at the same time on the next trading day
         if (!s.deferred) {
-          db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, deferred: true, stage2Note: `Second part moved to tomorrow ${s.addTime || '15:15'} — the first part was bought less than 30 minutes before` }), row.id);
+          db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, deferred: true, stage2Date: ist(now).date, stage2Note: `Second part moved to tomorrow ${s.addTime || '15:15'} — the first part was bought less than 30 minutes before` }), row.id);
           this.log(`${row.symbol}: second part moved to tomorrow — the first part was bought less than 30 minutes ago`);
         }
         continue;
@@ -525,7 +525,7 @@ export class Executor {
       const thr = s.pivot * (1 + (rules.confirm?.pivotBufferPct || 0) / 100);
       const zoneTop = s.pivot * (1 + rules.buyZonePct / 100);
       const holds = ltp && ltp >= thr && ltp > row.stop && (pace == null || pace >= rules.minVolPace);
-      const done = (stage, note) => db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, stage, stage2Note: note }), row.id);
+      const done = (stage, note) => db.run('UPDATE positions SET setup = ? WHERE id = ?', JSON.stringify({ ...s, stage, stage2Note: note, stage2Date: ist(now).date }), row.id);
       // Already reached the +10% target since the first buy: the move has happened — don't add at a higher price
       const target = row.entry_price * (1 + (rules.partialAtPct || 10) / 100);
       if (rules.twoStage?.skipIfTargetHit !== false && (row.partial_done || (row.highest || 0) >= target)) {
@@ -574,7 +574,7 @@ export class Executor {
         qty_open: cur.qty_open + fillQty,
         realized: round(cur.realized - charges),
         charges: round(cur.charges + charges),
-        setup: JSON.stringify({ ...s, stage: 2, stage2Note: `Added ${fillQty} @ ${fillPrice}` }),
+        setup: JSON.stringify({ ...s, stage: 2, stage2Note: `Added ${fillQty} @ ${fillPrice}`, stage2Date: ist(now).date }),
       });
       db.insert('fills', { position_id: row.id, ts: now.toISOString(), side: 'BUY', qty: fillQty, price: fillPrice, charges, reason: 'Second part — breakout held', order_id: orderId });
       this.log(`➕ ${row.symbol}: breakout held — added ${fillQty} @ ${inr(fillPrice)} (now ${newQty} shares, average ${inr(avg)})`, 'success');

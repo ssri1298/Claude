@@ -954,7 +954,9 @@ function positionsView(ctx, rows, withFills = false) {
       stage: setup.stage || 0,
       plannedAdd: setup.plannedAdd || 0,
       addTime: setup.addTime,
-      stage2Note: setup.stage2Note || null,
+      // the 15:15 second-half note only on the day it was decided (older notes have no date: use the buy day);
+      // a second half still waiting (moved to the next day) keeps showing
+      stage2Note: setup.stage2Note && (setup.stage === 1 || (setup.stage2Date || r.entry_date) === today) ? setup.stage2Note : null,
       value: round(r.qty_open * ltp),
       trail: r.status === 'open' ? trailInfo(ctx, r, ltp) : null,
     };
