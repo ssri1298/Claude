@@ -340,3 +340,29 @@ test('results calendar: dates in every style, names matched to symbols, sources 
   // every site blocked: a clear error naming each
   await assert.rejects(() => fetchResultsCalendar({ stocks, today: '2026-12-02', sources: { BSE: async () => { throw new Error('answered 403'); } } }), /BSE answered 403/);
 });
+
+test('surveillance: NSE CSV uploads are read; NSE → BSE → your upload, in that order', async () => {
+  const { parseSurveillanceCsv, fetchSurveillanceList, labelFor } = await import('../server/core/surveillance.js');
+  assert.equal(labelFor('Long Term ASM'), 'ASM (long term)');
+  assert.equal(labelFor('ST-ASM Stage I'), 'ASM (short term)');
+  assert.equal(labelFor('GSM Stage II'), 'GSM');
+  // NSE long-term ASM download: a title line, then a header, quoted cells
+  const lt = '﻿"Long Term ASM Framework"\n"Sr No.","Symbol","Security Name","ISIN","Stage"\n"1","ABCLTD","ABC Ltd","INE000A01011","Stage I"\n"2","XYZ","XYZ, Industries Ltd","INE000A01012","Stage II"\n';
+  const rows = parseSurveillanceCsv(lt, 'LT_ASM.csv');
+  assert.deepEqual(rows.map((r) => [r.symbol, r.label]), [['ABCLTD', 'ASM (long term)'], ['XYZ', 'ASM (long term)']]);
+  assert.equal(rows[1].name, 'XYZ, Industries Ltd');
+  const gsm = parseSurveillanceCsv('Symbol,Company Name,Stage\r\nPQR,PQR Ltd,Stage 0\r\n', 'gsm.csv');
+  assert.equal(gsm[0].label, 'GSM');
+  assert.throws(() => parseSurveillanceCsv('Company,Date\nX,1\n', 'nifty.csv'), /no "Symbol" column/);
+
+  const fail = (m) => async () => { throw new Error(m); };
+  const saved = { rows: [...rows, ...gsm], at: '2026-12-01T10:00:00Z' };
+  let r = await fetchSurveillanceList({ saved, sources: { NSE: async () => ({ AAA: 'GSM' }), BSE: async () => ({ BBB: 'ASM' }) } });
+  assert.equal(r.source, 'NSE');
+  r = await fetchSurveillanceList({ saved, sources: { NSE: fail('blocked'), BSE: async () => ({ BBB: 'ASM' }) } });
+  assert.equal(r.source, 'BSE');
+  r = await fetchSurveillanceList({ saved, sources: { NSE: fail('blocked'), BSE: fail('no answer') } });
+  assert.equal(r.source, 'upload');
+  assert.deepEqual(r.list, { ABCLTD: 'ASM (long term)', XYZ: 'ASM (long term)', PQR: 'GSM' });
+  await assert.rejects(() => fetchSurveillanceList({ saved: null, sources: { NSE: fail('blocked') } }), /upload the lists in Settings/);
+});

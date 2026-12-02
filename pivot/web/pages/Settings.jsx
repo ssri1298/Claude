@@ -141,7 +141,7 @@ export default function Settings({ query, section }) {
         <Row title="Breakout volume" subtitle="Projected volume vs 50-day average" right={<NumberField value={r.minVolPace} onChange={rule('minVolPace')} suffix="×" step={0.1} width="w-20" />} />
       </Group>
 
-      <Group title="Stock filters" footer="Checked before every buy. Results dates come from BSE, Moneycontrol and NSE (whichever answer), surveillance lists from NSE, circuit bands from Zerodha — refreshed every morning and evening.">
+      <Group title="Stock filters" footer="Checked before every buy. Results dates come from BSE, Moneycontrol and NSE (whichever answer), surveillance lists from NSE or BSE (or your upload), circuit bands from Zerodha — refreshed every morning and evening.">
         <Row icon={CalendarOff} iconTone="butter" title="Skip stocks with results coming up" subtitle="One bad result can gap a stock straight through its stop" right={<Toggle checked={!!r.filters?.results?.enabled} onChange={(v) => save({ rules: { filters: { results: { enabled: v } } } })} />} />
         {r.filters?.results?.enabled && <Row title="No new buys within" right={<NumberField value={r.filters.results.daysBefore} onChange={(v) => save({ rules: { filters: { results: { daysBefore: Math.max(0, Math.min(20, v)) } } } })} suffix="days before" width="w-20" />} />}
         <Row title="Skip ASM / GSM stocks" subtitle="NSE surveillance lists — extra margins, trading limits, unreliable breakouts" right={<Toggle checked={!!r.filters?.surveillance} onChange={(v) => save({ rules: { filters: { surveillance: v } } })} />} />
@@ -149,6 +149,7 @@ export default function Settings({ query, section }) {
         <Row title="Minimum daily turnover" subtitle="50-day average of ₹ traded per day — so orders fill near the expected price" right={<NumberField value={r.filters?.minTurnoverCr} onChange={(v) => save({ rules: { filters: { minTurnoverCr: Math.max(0, v) } } })} suffix="₹ cr" width="w-20" />} />
         <Row title="Only buy in leading sectors" subtitle="Skip stocks whose industry group is in the weaker half (by average relative strength). See Scanner → Sectors." right={<Toggle checked={(r.filters?.minSectorRank || 0) > 0} onChange={(v) => save({ rules: { filters: { minSectorRank: v ? 50 : 0 } } })} />} />
         <FlagsStatus f={data.flags} reload={reload} demo={data.demo} />
+        {!data.demo && <SurveillanceUpload f={data.flags} reload={reload} />}
       </Group>
       <Group title="Breakout confirmation" footer="The first tick above the pivot only 'arms' a stock. Pivot buys once these checks pass. Every breakout is also tracked from its first tick, so the Dashboard can show which checks really help.">
         <Row icon={ShieldCheck} iconTone="lav" title="Confirm breakouts" subtitle="Off = buy on the first tick above the pivot" right={<Toggle checked={c.enabled} onChange={(v) => conf({ enabled: v })} />} />
@@ -548,6 +549,11 @@ function FlagsStatus({ f, reload, demo }) {
           {f?.resultsFailed?.length > 0 && f?.resultsFrom?.length > 0 && (
             <span className="block text-ink3">Not available: {f.resultsFailed.map((x) => `${x.source} — ${x.error}`).join(' · ')}</span>
           )}
+          {f?.surveillanceFrom && (
+            <span className={`block ${f.surveillanceFrom.source === 'upload' ? 'text-ink2' : 'text-mint'}`}>
+              Surveillance list from {f.surveillanceFrom.source === 'upload' ? `your upload of ${shortDate(f.surveillanceFrom.at)}` : f.surveillanceFrom.source}
+            </span>
+          )}
           {f?.problems?.length > 0 && <span className="block text-coral">Last refresh had problems: {f.problems.join(', ')}</span>}
           {msg && <span className="block text-ink">{msg}</span>}
         </>
@@ -908,6 +914,73 @@ function PushGroup() {
       )}
       {msg && <div className="px-5 pb-4 font-semibold">{msg}</div>}
     </Group>
+  );
+}
+
+const shortDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+/** Upload NSE's ASM / GSM CSV downloads — used while NSE and BSE can't be reached from the server. */
+function SurveillanceUpload({ f, reload }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const up = f?.surveillanceUpload;
+  const ageDays = up ? Math.floor((Date.now() - Date.parse(up.at)) / 86400000) : null;
+  const stale = ageDays != null && ageDays > 14;
+  const needed = !['NSE', 'BSE'].includes(f?.surveillanceFrom?.source);
+  const onFiles = async (e) => {
+    const list = [...(e.target.files || [])];
+    if (!list.length) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const files = await Promise.all(list.map(async (x) => ({ name: x.name, text: await x.text() })));
+      const r = await api('/flags/surveillance', { method: 'PUT', body: { files } });
+      setMsg(`✓ ${Object.entries(r.counts).map(([k, n]) => `${n} ${k}`).join(' · ')}${r.inUse ? ' — in use now' : ' — saved as a backup'}`);
+      reload();
+    } catch (err) {
+      setMsg(err.message);
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  };
+  return (
+    <Row
+      title="Upload ASM / GSM lists"
+      subtitle={
+        <>
+          {needed ? 'NSE and BSE can’t be reached from your server, so upload the lists yourself — about once a week.' : 'Not needed right now — the automatic list is working. An upload is kept as a backup.'}
+          {up && (
+            <span className={`block ${stale ? 'text-coral font-semibold' : 'text-ink3'}`}>
+              Last upload: {shortDate(up.at)} · {up.count} stocks{stale ? ` · ${ageDays} days old — please upload fresh lists` : ''}
+            </span>
+          )}
+        </>
+      }
+    >
+      <ol className="mt-2 space-y-1 text-[15px] text-ink2 list-decimal pl-5">
+        <li>
+          Open{' '}
+          <a href="https://www.nseindia.com/reports/asm" target="_blank" rel="noreferrer" className="text-accent font-semibold">
+            NSE ASM
+          </a>{' '}
+          and tap <b>Download (.csv)</b> for the long-term and short-term lists.
+        </li>
+        <li>
+          Open{' '}
+          <a href="https://www.nseindia.com/reports/gsm" target="_blank" rel="noreferrer" className="text-accent font-semibold">
+            NSE GSM
+          </a>{' '}
+          and download its CSV.
+        </li>
+        <li>Upload all the files here together.</li>
+      </ol>
+      <label className={`mt-3 inline-flex items-center h-10 px-4 rounded-full bg-lav-soft text-lav font-semibold text-[15px] cursor-pointer ${busy ? 'opacity-50' : ''}`}>
+        {busy ? 'Uploading…' : 'Upload CSV files'}
+        <input type="file" accept=".csv,text/csv" multiple className="hidden" onChange={onFiles} disabled={busy} />
+      </label>
+      {msg && <div className="mt-2 text-[15px] font-semibold">{msg}</div>}
+    </Row>
   );
 }
 

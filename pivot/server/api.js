@@ -10,7 +10,8 @@ import { NIFTY50_TOKEN, parseNifty500Csv, UNIVERSES, universeLabel } from './bro
 import { indexSnapshot, stockSnapshot } from './core/quotes.js';
 import { agentPulse } from './core/pulse.js';
 import { buildMorning, buildEvening, saveReport, buildPeriodReport, periodRange, taxRows, taxCsv } from './agents/reports.js';
-import { stockBadges, filterBlock, refreshFlags } from './core/stockflags.js';
+import { stockBadges, filterBlock, refreshFlags, loadFlags } from './core/stockflags.js';
+import { parseSurveillanceCsv, uploadedList } from './core/surveillance.js';
 import { reportCard } from './engine/reportcard.js';
 import { loadAlerts } from './core/alerts.js';
 import { whyNot } from './core/whynot.js';
@@ -461,7 +462,7 @@ export function mountApi(app, ctx, auth, { dbFile, dataDir }) {
       telegram: { ok: !!ctx.telegram?.ok, bot: ctx.telegram?.botName, paired: !!ctx.secrets.telegramChatId, error: ctx.telegram?.error || null },
       kite: { connected: !!ctx.kiteSession.connected, userName: ctx.kiteSession.userName },
       push: { devices: ctx.webpush?.subs?.().length || 0 },
-      flags: { updated: ctx.flags?.updated || null, problems: ctx.flags?.problems || [], results: Object.keys(ctx.flags?.results || {}).length, surveillance: Object.keys(ctx.flags?.surveillance || {}).length, bands: Object.keys(ctx.flags?.bands || {}).length, resultsFrom: ctx.flags?.resultsFrom || [], resultsFailed: ctx.flags?.resultsFailed || [] },
+      flags: { updated: ctx.flags?.updated || null, problems: ctx.flags?.problems || [], results: Object.keys(ctx.flags?.results || {}).length, surveillance: Object.keys(ctx.flags?.surveillance || {}).length, bands: Object.keys(ctx.flags?.bands || {}).length, resultsFrom: ctx.flags?.resultsFrom || [], resultsFailed: ctx.flags?.resultsFailed || [], surveillanceFrom: ctx.flags?.surveillanceFrom || null, surveillanceUpload: (({ at, files, rows } = {}) => (at ? { at, files, count: rows?.length || 0 } : null))(db.kvGet('surveillanceUpload', null) || {}) },
       universeCount: db.get('SELECT COUNT(*) AS n FROM universe WHERE active = 1').n,
       universeLabel: universeLabel(ctx.settings.universe),
       historyFrom: db.get('SELECT MIN(date) AS d FROM candles WHERE token = ?', ctx.demo ? 256265 : NIFTY50_TOKEN).d,
@@ -742,6 +743,40 @@ export function mountApi(app, ctx, auth, { dbFile, dataDir }) {
     wrap(async () => {
       await refreshFlags(ctx, { log: (m, l) => ctx.bus.log('Screener', m, { level: l }) });
       return { ok: true, problems: ctx.flags.problems };
+    }),
+  );
+  // Your own ASM/GSM lists (CSV downloads from NSE), used while NSE and BSE can't be reached
+  app.put(
+    '/api/flags/surveillance',
+    wrap((req) => {
+      const files = Array.isArray(req.body?.files) ? req.body.files.slice(0, 6) : [];
+      if (!files.length) throw Object.assign(new Error('No files received'), { status: 400 });
+      const bySym = new Map();
+      for (const f of files) {
+        let rows;
+        try {
+          rows = parseSurveillanceCsv(String(f.text || ''), String(f.name || ''));
+        } catch (e) {
+          throw Object.assign(e, { status: 400 });
+        }
+        for (const r of rows) bySym.set(r.symbol, r);
+      }
+      const saved = { rows: [...bySym.values()], at: new Date().toISOString(), files: files.map((f) => String(f.name || 'file')) };
+      db.kvSet('surveillanceUpload', saved);
+      // Use it now unless an automatic source is working
+      const flags = db.kvGet('stockFlags', {}) || {};
+      const auto = ['NSE', 'BSE'].includes(flags.surveillanceFrom?.source);
+      if (!auto) {
+        flags.surveillance = uploadedList(saved);
+        flags.surveillanceFrom = { source: 'upload', at: saved.at };
+        flags.updated ||= saved.at;
+        flags.problems = (flags.problems || []).filter((p) => !/^surveillance/.test(p));
+        db.kvSet('stockFlags', flags);
+        loadFlags(ctx);
+      }
+      const counts = saved.rows.reduce((m, r) => ((m[r.label] = (m[r.label] || 0) + 1), m), {});
+      ctx.bus.log('Screener', `You uploaded the surveillance lists: ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')}${auto ? ' — kept as a backup (the automatic list is working)' : ''}`, { level: 'success' });
+      return { ok: true, count: saved.rows.length, counts, inUse: !auto };
     }),
   );
   app.get('/api/paper/summary', wrap(() => ({ ...paperCounts(), capital: ctx.settings.paperCapital })));

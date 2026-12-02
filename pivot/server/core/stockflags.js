@@ -7,6 +7,7 @@
 
 import { tradingDaysBetween } from './time.js';
 import { fetchResultsCalendar } from './resultsCalendar.js';
+import { fetchSurveillanceList } from './surveillance.js';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 
@@ -21,32 +22,6 @@ export async function nseSession(page = 'https://www.nseindia.com/companies-list
   };
 }
 
-/** Walk any JSON and collect objects that have a `symbol`-like field. */
-function collectRows(json, out = []) {
-  if (Array.isArray(json)) json.forEach((x) => collectRows(x, out));
-  else if (json && typeof json === 'object') {
-    if (typeof (json.symbol ?? json.bm_symbol) === 'string') out.push(json);
-    else Object.values(json).forEach((x) => collectRows(x, out));
-  }
-  return out;
-}
-
-/** Stocks under surveillance: { SYMBOL: 'ASM (long term)' | 'GSM' … } */
-export async function fetchSurveillance(nse) {
-  const out = {};
-  let ok = 0;
-  try {
-    const asm = await nse('/api/reportASM');
-    for (const [k, v] of Object.entries(asm || {})) for (const r of collectRows(v)) out[r.symbol] = `ASM${/long/i.test(k) ? ' (long term)' : /short/i.test(k) ? ' (short term)' : ''}`;
-    ok++;
-  } catch {}
-  try {
-    for (const r of collectRows(await nse('/api/reportGSM'))) out[r.symbol] = 'GSM';
-    ok++;
-  } catch {}
-  if (!ok) throw new Error('could not read the NSE surveillance lists');
-  return out;
-}
 
 /** Circuit bands from Kite quotes (500 instruments per call) and the F&O list from Kite instruments. */
 export async function fetchBands(kite, symbols) {
@@ -109,12 +84,18 @@ export async function refreshFlags(ctx, { log } = {}) {
       next.resultsFailed = [{ source: 'all', error: e.message }];
       problems.push(`results calendar (${e.message})`);
     }
+    // ASM/GSM: NSE, then BSE, then the list you uploaded
     try {
-      const nse = await nseSession();
-      next.surveillance = await fetchSurveillance(nse);
+      let session = null;
+      const nse = async (path) => (session ||= await nseSession())(path);
+      const stocks = ctx.db.all('SELECT symbol, name FROM universe WHERE active = 1');
+      const sv = await fetchSurveillanceList({ nse, stocks, saved: ctx.db.kvGet('surveillanceUpload', null) });
+      next.surveillance = sv.list;
+      next.surveillanceFrom = { source: sv.source, at: sv.source === 'upload' ? sv.at : new Date().toISOString(), note: sv.note || null };
       next.sources.surveillance = new Date().toISOString();
     } catch (e) {
-      problems.push(`surveillance lists from NSE (${e.message})`);
+      next.surveillanceFrom = null;
+      problems.push(`surveillance lists (${e.message})`);
     }
     if (ctx.kite?.accessToken) {
       try {
@@ -145,7 +126,7 @@ export function loadFlags(ctx) {
 }
 
 function buildIndex(raw) {
-  return { results: raw.results || {}, surveillance: raw.surveillance || {}, bands: raw.bands || {}, fno: new Set(raw.fno || []), updated: raw.updated, sources: raw.sources || {}, problems: raw.problems || [], resultsFrom: raw.resultsFrom || [], resultsFailed: raw.resultsFailed || [] };
+  return { results: raw.results || {}, surveillance: raw.surveillance || {}, bands: raw.bands || {}, fno: new Set(raw.fno || []), updated: raw.updated, sources: raw.sources || {}, problems: raw.problems || [], resultsFrom: raw.resultsFrom || [], resultsFailed: raw.resultsFailed || [], surveillanceFrom: raw.surveillanceFrom || null };
 }
 
 /**
