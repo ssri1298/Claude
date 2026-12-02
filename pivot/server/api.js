@@ -14,7 +14,8 @@ import { stockBadges, filterBlock, refreshFlags } from './core/stockflags.js';
 import { reportCard } from './engine/reportcard.js';
 import { loadAlerts } from './core/alerts.js';
 import { whyNot } from './core/whynot.js';
-import { pruneHolds, setBlocked, setCorrectionBuys, setPositionHold } from './core/overrides.js';
+import { pruneHolds, setBlocked, setCorrectionBuys, setPositionHold, getOverrides } from './core/overrides.js';
+import { emaNext } from './engine/indicators.js';
 import { CHECK_LABELS } from './engine/confirm.js';
 import { syncHolidays } from './core/holidays.js';
 import { createUpdater } from './core/updater.js';
@@ -919,10 +920,32 @@ function positionsView(ctx, rows, withFills = false) {
       plannedAdd: setup.plannedAdd || 0,
       addTime: setup.addTime,
       value: round(r.qty_open * ltp),
+      trail: r.status === 'open' ? trailInfo(ctx, r, ltp) : null,
     };
     if (withFills) out.fills = ctx.db.all('SELECT ts, side, qty, price, charges, reason FROM fills WHERE position_id = ? ORDER BY id', r.id);
     return out;
   });
+}
+
+/**
+ * How the stop is trailing, for the position card. Trailing starts once ⅓ is booked.
+ *   pct10        the stop itself is raised: it sits a fixed % below the highest price
+ *   ema21/sma50  the stop stays at breakeven; the rest is sold on a close below the average (the trail line)
+ */
+function trailInfo(ctx, r, ltp) {
+  const rules = ctx.settings.rules;
+  const holds = getOverrides(ctx.db).positions[r.id] || {};
+  const method = holds.noTrail ? 'none' : rules.trailMethod;
+  if (!r.partial_done) return null;
+  if (r.power_date) return { active: false, paused: 'power', label: '8-week hold — trailing paused' };
+  if (method === 'none') return { active: false, paused: holds.noTrail ? 'you' : 'off', label: holds.noTrail ? 'Trailing switched off by you' : 'No trailing exit' };
+  if (method === 'pct10') return { active: true, method, label: `Trailing stop · ${rules.trailPct}% below the high`, level: r.stop, onClose: false, raised: r.stop > r.entry_price };
+  const a = ctx.analysis?.get(r.symbol);
+  if (method === 'ema21') {
+    const prev = a?.ema21 ?? null;
+    return { active: true, method, label: 'Trailing · 21-day EMA', prevEma: prev, level: prev != null ? round(emaNext(prev, ltp, 21)) : null, onClose: true };
+  }
+  return { active: true, method, label: 'Trailing · 50-day average', level: a?.sma50 != null ? round(a.sma50) : null, onClose: true };
 }
 
 function tradeView(ctx, r) {

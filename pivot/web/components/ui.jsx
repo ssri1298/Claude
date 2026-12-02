@@ -305,16 +305,35 @@ export function StageBadge({ stage, dist }) {
 }
 
 /** Visual: stop ◀— entry —▶ +10% target, with the current price marker. */
-export function RiskBar({ stop, entry, target, ltp, partialDone }) {
-  const lo = Math.min(stop, ltp) * 0.995;
-  const hi = Math.max(target, ltp) * 1.005;
-  const x = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
+/** Live trailing level: the 21-EMA moves with today's price; other methods are fixed for the day. */
+export function trailLevel(trail, ltp) {
+  if (!trail?.active) return null;
+  if (trail.method === 'ema21' && trail.prevEma != null && ltp) return trail.prevEma + (2 / 22) * (ltp - trail.prevEma);
+  return trail.level ?? null;
+}
+
+/**
+ * Stop → buy → target bar under each open position.
+ * Once the stop is trailing it shows the trail line, the profit it has locked in, and the peak price.
+ */
+export function RiskBar({ stop, entry, target, ltp, partialDone, trail, highest }) {
+  const tl = trailLevel(trail, ltp);
+  const trailing = tl != null;
+  const peak = Math.max(highest || 0, ltp || 0);
+  const lo = Math.min(stop, ltp, entry, trailing ? tl : Infinity) * 0.995;
+  const hi = Math.max(target, ltp, trailing ? peak : 0) * 1.005;
+  const x = (v) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%`;
   const up = ltp >= entry;
+  const away = trailing && ltp ? ((ltp - tl) / ltp) * 100 : null;
+  const below = trailing && ltp < tl;
   return (
     <div className="mt-3">
       <div className="relative h-2.5 rounded-full bg-card2">
-        <div className="absolute inset-y-0 rounded-full bg-coral/25" style={{ left: x(stop), width: `calc(${x(entry)} - ${x(stop)})` }} />
-        <div className="absolute inset-y-0 rounded-full bg-mint/25" style={{ left: x(entry), width: `calc(${x(target)} - ${x(entry)})` }} />
+        {stop < entry && <div className="absolute inset-y-0 rounded-full bg-coral/25" style={{ left: x(stop), width: `calc(${x(entry)} - ${x(stop)})` }} />}
+        <div className="absolute inset-y-0 rounded-full bg-mint/25" style={{ left: x(entry), width: `calc(${x(Math.max(target, trailing ? peak : target))} - ${x(entry)})` }} />
+        {trailing && tl > entry && <div className={`absolute inset-y-0 rounded-full ${trail.onClose ? 'bg-mint/45' : 'bg-mint/70'}`} style={{ left: x(entry), width: `calc(${x(tl)} - ${x(entry)})` }} title={trail.onClose ? 'Profit kept if it closes at the trail line' : 'Profit locked in by the trailing stop'} />}
+        {trailing && <div className="absolute -top-1.5 h-[22px] w-[3px] -ml-[1.5px] rounded-full bg-lav" style={{ left: x(tl) }} title={`Trail ${price(tl)}`} />}
+        {trailing && peak > ltp && <div className="absolute -top-0.5 h-[14px] w-[2px] -ml-[1px] rounded-full bg-ink3/70" style={{ left: x(peak) }} title={`Peak ${price(peak)}`} />}
         <div
           className={`absolute -top-1 h-[18px] w-[18px] -ml-[9px] rounded-full border-[3px] border-card shadow ${up ? 'bg-mint' : 'bg-coral'}`}
           style={{ left: x(ltp) }}
@@ -322,18 +341,42 @@ export function RiskBar({ stop, entry, target, ltp, partialDone }) {
         />
       </div>
       <div className="grid grid-cols-3 gap-2 text-[13px] text-ink2 mt-2 num leading-tight">
-        <span className="min-w-0">
-          {partialDone ? 'Stop (breakeven)' : 'Stop'}
-          <b className="block text-ink font-semibold text-[14px] truncate">{price(stop)}</b>
-        </span>
+        {trailing ? (
+          <span className="min-w-0">
+            <span className="text-lav font-semibold">{trail.method === 'pct10' ? 'Trailing stop' : trail.method === 'ema21' ? 'Trail · 21 EMA' : 'Trail · 50 DMA'}</span>
+            <b className="block text-ink font-semibold text-[14px] truncate">{price(tl)}</b>
+            <span className={`block text-[12px] ${below ? 'text-coral font-semibold' : 'text-ink3'}`}>
+              {below ? (trail.onClose ? 'below — sells if it closes here' : 'below the stop') : `${away.toFixed(1)}% below now`}
+            </span>
+            {trail.onClose && <span className="block text-[12px] text-ink3 truncate">stop {price(stop)}</span>}
+          </span>
+        ) : (
+          <span className="min-w-0">
+            {partialDone ? 'Stop (breakeven)' : 'Stop'}
+            <b className="block text-ink font-semibold text-[14px] truncate">{price(stop)}</b>
+          </span>
+        )}
         <span className="min-w-0 text-center">
           Buy
           <b className="block text-ink font-semibold text-[14px] truncate">{price(entry)}</b>
+          {trailing && tl > entry && (
+            <span className={`block text-[12px] font-semibold ${trail.onClose ? 'text-ink3' : 'text-mint'}`}>
+              +{(((tl - entry) / entry) * 100).toFixed(1)}% {trail.onClose ? 'if it closes at the trail' : 'locked'}
+            </span>
+          )}
         </span>
-        <span className="min-w-0 text-right">
-          {partialDone ? '⅓ booked' : '+10% target'}
-          <b className="block text-ink font-semibold text-[14px] truncate">{partialDone ? '✓' : price(target)}</b>
-        </span>
+        {trailing ? (
+          <span className="min-w-0 text-right">
+            Peak
+            <b className="block text-ink font-semibold text-[14px] truncate">{price(peak)}</b>
+            <span className="block text-[12px] text-ink3">⅓ booked ✓</span>
+          </span>
+        ) : (
+          <span className="min-w-0 text-right">
+            {partialDone ? '⅓ booked' : '+10% target'}
+            <b className="block text-ink font-semibold text-[14px] truncate">{partialDone ? '✓' : price(target)}</b>
+          </span>
+        )}
       </div>
     </div>
   );

@@ -377,6 +377,7 @@ export function PositionCard({ p: base, actions }) {
             <span className="text-[21px] font-bold tracking-tight truncate max-w-full">{p.symbol}</span>
             {p.grade && <GradeBadge grade={p.grade} />}
             {p.isReentry && <Pill tone="sky">Re-entry</Pill>}
+            {p.trail?.active && <Pill tone="lav" className="!text-[12px] !px-2 !py-0.5">Trailing</Pill>}
             {p.stage === 1 && <Pill tone="butter">+{p.plannedAdd} at {p.addTime || '15:15'} if it holds</Pill>}
           </div>
           <div className="text-ink2 text-[15px] num mt-0.5">
@@ -389,7 +390,8 @@ export function PositionCard({ p: base, actions }) {
           <div className={`text-[15px] num font-semibold ${tone(p.totalPnl)}`}>{signed(p.totalPnl)}</div>
         </div>
       </div>
-      <RiskBar stop={p.stop} entry={p.entryPrice} target={p.target} ltp={p.ltp} partialDone={p.partialDone} />
+      <RiskBar stop={p.stop} entry={p.entryPrice} target={p.target} ltp={p.ltp} partialDone={p.partialDone} trail={p.trail} highest={p.highest} />
+      {p.trail && !p.trail.active && <div className="mt-2 text-[12px] text-ink3">{p.trail.label}</div>}
       {actions}
     </Card>
   );
