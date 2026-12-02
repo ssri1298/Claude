@@ -704,7 +704,7 @@ function ZerodhaGroup({ data, reload }) {
     }
   };
   return (
-    <Group title="Zerodha (Kite Connect)" footer="Zerodha requires one login every morning (SEBI rule). Pivot sends you a login button on Telegram at 8:00 am.">
+    <Group title="Zerodha (Kite Connect)" footer="Zerodha requires one login every morning (SEBI rule). Pivot sends you a login button at your login reminder time (8:30 am unless you change it under Notifications).">
       <Row
         icon={KeyRound}
         iconTone="butter"

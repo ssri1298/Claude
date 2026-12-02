@@ -78,7 +78,7 @@ export function nextJob(settings, t, phase) {
   if (phase === 'holiday') return null;
   const s = settings.schedule || {};
   const jobs = [
-    [s.login || '08:00', 'Login check'],
+    [s.login || '08:30', 'Login check'],
     [s.prep || '08:30', 'Morning scan'],
     [hhmm(MARKET.open), 'Market opens'],
     ...(settings.rules?.twoStage?.enabled !== false ? [[settings.rules?.twoStage?.addTime || '15:15', 'Second-half buys']] : []),

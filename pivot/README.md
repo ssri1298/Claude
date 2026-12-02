@@ -8,7 +8,7 @@ A self-hosted web app (mobile-first PWA, light/dark) that runs Mark Minervini–
 
 ```
                  ┌─────────────── Parent (scheduler / orchestrator) ───────────────┐
- 08:00 login ─▶  │ 08:30 prep → 09:15–15:30 minute cycle → 15:20 close check → 15:40 post │
+ 08:30 login ─▶  │ prep (after login) → 09:15–15:30 minute cycle → 15:20 close check → 15:40 post │
                  └───────┬───────────────────────┬──────────────────────┬─────────┘
                          ▼                       ▼                      ▼
                   Screener                 Analyst                 Executor
@@ -55,5 +55,5 @@ Environment: `PIVOT_DEMO=1`, `PIVOT_DATA` (database folder), `PIVOT_PUBLIC_URL` 
 - Paper mode is the default. Live mode needs an explicit switch with a confirmation sheet.
 - Stops are checked on every heartbeat (≈1 s), and a backup GTT stop is kept at Zerodha. If our records and Zerodha's holdings disagree, the app reconciles every 10 minutes.
 - Order tasks run in the background, so stop management never waits on a slow order or a data download.
-- Kite tokens expire daily (SEBI). Pivot detects this and sends a login button at 08:00, 08:45 and 09:05.
+- Kite tokens expire daily (SEBI). Pivot detects this and sends a login button at 08:30 and again at 09:10 (time set in Settings).
 - Orders through the API need a static IP registered with Zerodha (from April 2026). The cloud server provides it.

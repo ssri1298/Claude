@@ -75,7 +75,7 @@ Open the app address on your phone and computer, then **choose a password**.
 4. Copy the **API key** and **API secret**.
 5. In Pivot: **Settings → Zerodha** → paste both → **Save keys** → **Log in**.
 
-**Every morning:** Zerodha (SEBI rule) requires one login a day. At **8:00 am** Pivot sends you a Telegram message with a **Log in to Kite** button. Tap it, enter your Zerodha password and code, and the agents work by themselves for the rest of the day.
+**Every morning:** Zerodha (SEBI rule) requires one login a day. At **8:30 am** Pivot sends you a Telegram message with a **Log in to Kite** button. Tap it, enter your Zerodha password and code, and the agents work by themselves for the rest of the day.
 
 ## Step 4 — Connect Telegram (about 3 minutes)
 
@@ -99,7 +99,7 @@ Pivot can notify your phone directly, without Telegram.
 
 **Android:** open Pivot in Chrome → **Settings → Notifications → Pivot app notifications → Turn on**. Buy signals have **Approve / Reject** buttons right in the notification.
 
-You get the 8:00 am Kite login reminder, buy signals, fills, stops, partial profits, and the morning and evening reports. Choose which ones under **Settings → Notifications → What to notify me about**.
+You get the 8:30 am Kite login reminder, buy signals, fills, stops, partial profits, and the morning and evening reports. Choose which ones under **Settings → Notifications → What to notify me about**.
 
 ---
 
@@ -107,8 +107,8 @@ You get the 8:00 am Kite login reminder, buy signals, fills, stops, partial prof
 
 | Time (IST) | What happens | What you do |
 |---|---|---|
-| 08:00 | Login reminder | Tap **Log in to Kite** |
-| 08:30 | Screener studies the Nifty 500. **Morning brief** on Telegram | Read it (optional) |
+| 08:30 | Login reminder (again at 09:10) | Tap **Log in to Kite** — the morning scan starts as soon as you do |
+| after login | Screener studies your stock list. **Morning brief** on Telegram | Read it (optional) |
 | 09:15 – 15:30 | Scans every minute. On a strong breakout you get **BUY SIGNAL** with Approve / Reject | Tap **Approve** or **Reject** within 15 minutes |
 | any time | Stops, ⅓ profit at +10%, breakeven and trailing run **automatically** | Nothing |
 | 15:20 | Trailing exits for stocks closing below the 21-day EMA | Nothing |

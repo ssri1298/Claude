@@ -1,6 +1,6 @@
 // PARENT AGENT — runs the trading day autonomously and coordinates the three sub-agents.
 //
-//  08:00  Morning: make sure Kite is logged in (sends you a one-tap login link on Telegram)
+//  08:30  Morning: make sure Kite is logged in (sends you a one-tap login link on Telegram)
 //  08:30  Screener prepares: Nifty 500 data → trend template → VCP setups → watchlist; morning brief
 //  09:15–15:30 every minute: Screener scans all 500 → Analyst rates breakouts → Executor sizes,
 //         asks for approval (or buys), and manages stops / partial profits / trailing every second
@@ -85,7 +85,7 @@ export class Parent {
       return;
     }
 
-    // 08:00 login reminder
+    // Morning login reminder (08:30 by default)
     if (at(sched.login) && !day.jobs.login && t.minutes < MARKET.close) {
       day.jobs.login = true;
       if (!this.dataReady()) this.remindLogin();
