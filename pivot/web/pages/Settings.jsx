@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, Wallet, Target, Repeat, KeyRound, Send, Bell, Palette, Database, LogOut, Copy, Check, CalendarOff, Zap, TrendingUp, Download, Loader2, ChevronLeft, Timer, Activity } from 'lucide-react';
-import { api, useApi, applyTheme, getTheme, go } from '../lib.js';
+import { api, useApi, applyTheme, getTheme, go, DARK_STYLES, getDarkStyle, applyDarkStyle } from '../lib.js';
 import { LargeTitle, List, Row, Toggle, Segmented, NumberField, TextField, Button, Spinner, Sheet, Pill } from '../components/ui.jsx';
 
 const SECTIONS = [
@@ -53,7 +53,7 @@ export default function Settings({ query, section }) {
       zerodha: data.kite?.connected ? 'Connected today' : data.secrets?.kiteApiKey ? 'Not logged in today' : 'Not set up',
       notifications: [data.push?.devices ? 'App' : null, data.telegram?.paired ? 'Telegram' : null].filter(Boolean).join(' + ') || 'Not set up',
       holidays: `${(s.holidays || []).length} holidays`,
-      app: { system: 'Auto theme', light: 'Light theme', dark: 'Dark theme' }[getTheme()],
+      app: `${{ system: 'Auto theme', light: 'Light theme', dark: 'Dark theme' }[getTheme()]} · ${(DARK_STYLES.find((d) => d.key === getDarkStyle()) || DARK_STYLES[0]).name}`,
     };
     return (
       <div className="space-y-6 pb-10">
@@ -281,9 +281,7 @@ export default function Settings({ query, section }) {
 
       {section === 'app' && (
         <>
-          <Group title="Appearance">
-            <Row icon={Palette} iconTone="rose" title="Theme" right={<ThemePicker />} />
-          </Group>
+          <Appearance />
           <AppUpdates />
           <WatchdogGroup s={s} save={save} />
       <Group title="Data">
@@ -573,22 +571,97 @@ function Group({ title, footer, children }) {
   );
 }
 
-function ThemePicker() {
+function Appearance() {
   const [t, setT] = useState(getTheme());
+  const [style, setStyle] = useState(getDarkStyle());
   return (
-    <Segmented
-      size="sm"
-      value={t}
-      onChange={(v) => {
-        setT(v);
-        applyTheme(v);
-      }}
-      options={[
-        { value: 'system', label: 'Auto' },
-        { value: 'light', label: 'Light' },
-        { value: 'dark', label: 'Dark' },
-      ]}
-    />
+    <Group title="Appearance" footer="The dark style is used whenever the app is dark — always, or at night with Auto. Picking one switches to Dark so you can see it.">
+      <Row
+        icon={Palette}
+        iconTone="rose"
+        title="Theme"
+        right={
+          <Segmented
+            size="sm"
+            value={t}
+            onChange={(v) => {
+              setT(v);
+              applyTheme(v);
+            }}
+            options={[
+              { value: 'system', label: 'Auto' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+          />
+        }
+      />
+      <div className="px-4 py-4">
+        <div className="text-[17px] font-semibold mb-3">Dark style</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {DARK_STYLES.map((d) => (
+            <StyleTile
+              key={d.key}
+              d={d}
+              on={style === d.key}
+              onPick={() => {
+                setStyle(d.key);
+                if (t === 'light') {
+                  setT('dark');
+                  applyTheme('dark');
+                }
+                applyDarkStyle(d.key);
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </Group>
+  );
+}
+
+/** A tiny preview of a dark style: its background, a card, an accent button and a few candles. */
+function StyleTile({ d, on, onPick }) {
+  const candles = [
+    [30, 18, 1],
+    [24, 14, 0],
+    [34, 20, 1],
+    [40, 16, 1],
+    [32, 12, 0],
+    [46, 22, 1],
+  ];
+  const techy = d.key === 'terminal';
+  return (
+    <button
+      onClick={onPick}
+      className={`text-left rounded-2xl p-1.5 transition-all ${on ? 'ring-2 ring-accent' : 'ring-1 ring-line/20 hover:ring-line/40'}`}
+      aria-pressed={on}
+    >
+      <div
+        className="relative h-[92px] overflow-hidden"
+        style={{
+          background: techy ? `linear-gradient(${d.accent}14 1px, transparent 1px) 0 0/12px 12px, linear-gradient(90deg, ${d.accent}14 1px, transparent 1px) 0 0/12px 12px, ${d.bg}` : d.bg,
+          borderRadius: techy ? 6 : 12,
+        }}
+      >
+        <div
+          className="absolute left-2 right-2 top-2 bottom-2 flex items-end gap-1 px-2 pb-2"
+          style={{ background: d.card, borderRadius: techy ? 4 : 9, boxShadow: techy ? `inset 0 0 0 1px ${d.accent}44, 0 0 14px -6px ${d.accent}` : 'none' }}
+        >
+          <span className="absolute left-2 top-2 h-1.5 w-10 rounded-full" style={{ background: d.accent, boxShadow: techy ? `0 0 8px ${d.accent}` : 'none' }} />
+          {candles.map(([h, b, up], i) => (
+            <span key={i} className="relative flex-1 flex justify-center" style={{ height: h }}>
+              <span className="absolute top-0 bottom-0 w-px" style={{ background: up ? d.gain : d.loss }} />
+              <span className="absolute w-full" style={{ height: b, bottom: (h - b) / 2, background: up ? d.gain : d.loss, borderRadius: 1 }} />
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="px-1.5 pt-2 pb-1">
+        <div className={`font-semibold text-[15px] ${techy ? 'font-mono' : ''}`}>{d.name}</div>
+        <div className="text-ink3 text-[13px] leading-tight">{d.note}</div>
+      </div>
+    </button>
   );
 }
 

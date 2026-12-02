@@ -1,10 +1,11 @@
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell, ReferenceLine } from 'recharts';
-import { useIsDark, cssVar, inr, compactInr, niceDate, pct } from '../lib.js';
+import { useIsDark, useThemeKey, cssVar, inr, compactInr, niceDate, pct } from '../lib.js';
 import { Card, Stat } from './ui.jsx';
 import { paletteFor } from './chartTheme.js';
 
 function useChartColors() {
   const dark = useIsDark();
+  useThemeKey(); // redraw when the dark style changes
   const P = paletteFor(dark);
   return {
     dark,

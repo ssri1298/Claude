@@ -1,7 +1,7 @@
 // 15-minute candles for one day (today live, or any breakout day), with the pivot and stop.
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, HistogramSeries, LineSeries, LineStyle } from 'lightweight-charts';
-import { useApi, useIsDark, niceDate } from '../lib.js';
+import { useApi, useIsDark, useThemeKey, niceDate } from '../lib.js';
 import { paletteFor, chartOptions, candleOptions, addWatermark, volumeData } from './chartTheme.js';
 import { OhlcBar } from './PriceChart.jsx';
 import { Spinner } from './ui.jsx';
@@ -15,6 +15,7 @@ export default function IntradayChart({ symbol }) {
   const { data, error } = useApi(`/stock/${symbol}/intraday${date ? `?date=${date}` : ''}`, { interval: 30000 });
   const ref = useRef(null);
   const dark = useIsDark();
+  const themeKey = useThemeKey();
   const compact = typeof window !== 'undefined' && window.innerWidth < 640;
   useEffect(() => {
     if (!ref.current || !data?.bars?.length) return;
@@ -52,7 +53,7 @@ export default function IntradayChart({ symbol }) {
       ro.disconnect();
       chart.remove();
     };
-  }, [data, dark, symbol]);
+  }, [data, dark, themeKey, symbol]);
 
   if (error) return <p className="text-ink2">{error}</p>;
   if (!data) return <Spinner />;

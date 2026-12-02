@@ -65,6 +65,91 @@
   --chart-axis: #8e8e93;
 }
 
+/* ======================================================================
+   Dark-mode styles (Settings → App & data → Appearance → Dark style).
+   Each one only re-colours tokens; "Terminal" also changes shapes and type.
+   --cp-*  = colours for the candle charts (read by web/components/chartTheme.js)
+   ====================================================================== */
+
+/* Ocean — deep navy with sky-blue accents */
+.dark[data-dark='ocean'] {
+  --bg: 6 12 26; --card: 14 24 44; --card2: 22 36 62;
+  --ink: 234 242 255; --ink2: 152 172 204; --ink3: 98 118 150; --line: 120 150 200;
+  --accent: 86 170 255;
+  --mint: 64 224 170; --mint-soft: 10 52 48; --coral: 255 112 120; --coral-soft: 64 22 34;
+  --lav: 132 160 255; --lav-soft: 28 38 84; --sky: 96 200 255; --sky-soft: 12 44 72;
+  --peach: 255 176 104; --peach-soft: 64 40 22; --butter: 255 214 102; --butter-soft: 56 48 16;
+  --rose: 255 130 190; --rose-soft: 66 24 52;
+  --cp-top: #0d1b33; --cp-bottom: #050b18; --cp-grid: rgba(120, 160, 220, 0.1); --cp-text: #b6c6e3;
+  --cp-gain: #3be0a8; --cp-loss: #ff6b7a; --cp-pivot: #8fb2ff;
+}
+.dark[data-dark='ocean'] body { background: radial-gradient(1200px 600px at 80% -10%, rgb(40 90 170 / 0.22), transparent 60%), rgb(var(--bg)); background-attachment: fixed; }
+
+/* Aurora — violet night with a soft northern-lights glow */
+.dark[data-dark='aurora'] {
+  --bg: 11 8 22; --card: 24 18 42; --card2: 36 28 60;
+  --ink: 246 240 255; --ink2: 182 168 214; --ink3: 122 108 156; --line: 170 140 230;
+  --accent: 192 132 252;
+  --mint: 94 234 180; --mint-soft: 18 56 50; --coral: 255 110 150; --coral-soft: 70 20 44;
+  --lav: 196 160 255; --lav-soft: 50 34 92; --sky: 120 210 255; --sky-soft: 22 44 80;
+  --peach: 255 172 120; --peach-soft: 68 36 30; --butter: 255 220 120; --butter-soft: 60 48 22;
+  --rose: 255 128 210; --rose-soft: 74 22 64;
+  --cp-top: #1a1233; --cp-bottom: #0a0716; --cp-grid: rgba(180, 150, 240, 0.1); --cp-text: #cdbdf0;
+  --cp-gain: #5eeab4; --cp-loss: #ff6e96; --cp-pivot: #d1a6ff;
+}
+.dark[data-dark='aurora'] body {
+  background: radial-gradient(900px 500px at 10% -10%, rgb(120 60 220 / 0.28), transparent 60%), radial-gradient(800px 500px at 100% 10%, rgb(40 200 170 / 0.14), transparent 60%), rgb(var(--bg));
+  background-attachment: fixed;
+}
+
+/* Graphite — warm charcoal with amber-gold accents */
+.dark[data-dark='graphite'] {
+  --bg: 16 15 14; --card: 30 28 26; --card2: 44 41 38;
+  --ink: 250 246 240; --ink2: 190 180 168; --ink3: 130 122 112; --line: 170 150 120;
+  --accent: 245 180 60;
+  --mint: 120 220 130; --mint-soft: 30 52 30; --coral: 255 120 100; --coral-soft: 70 28 22;
+  --lav: 240 190 110; --lav-soft: 62 48 24; --sky: 130 200 240; --sky-soft: 26 44 58;
+  --peach: 255 160 80; --peach-soft: 70 40 16; --butter: 255 210 90; --butter-soft: 62 50 14;
+  --rose: 250 140 170; --rose-soft: 70 30 42;
+  --cp-top: #22201d; --cp-bottom: #110f0e; --cp-grid: rgba(220, 200, 170, 0.08); --cp-text: #d5cbbd;
+  --cp-gain: #6fdc7c; --cp-loss: #ff6f5e; --cp-pivot: #f5b43c;
+}
+.dark[data-dark='graphite'] .bg-accent.text-white { color: #1d1606; }
+
+/* Terminal — the techy one: black-green screen, neon cyan, sharp corners, monospace numbers, grid backdrop */
+.dark[data-dark='terminal'] {
+  --bg: 3 7 9; --card: 8 15 18; --card2: 14 26 30;
+  --ink: 212 255 238; --ink2: 120 196 178; --ink3: 70 124 114; --line: 0 229 255;
+  --accent: 0 229 255;
+  --mint: 0 255 156; --mint-soft: 0 46 32; --coral: 255 56 100; --coral-soft: 58 8 22;
+  --lav: 0 229 255; --lav-soft: 0 38 46; --sky: 80 170 255; --sky-soft: 6 30 52;
+  --peach: 255 170 0; --peach-soft: 48 32 0; --butter: 220 255 0; --butter-soft: 38 44 0;
+  --rose: 255 70 210; --rose-soft: 50 6 40;
+  --cp-top: #041013; --cp-bottom: #010405; --cp-grid: rgba(0, 229, 255, 0.09); --cp-text: #7fd6c4;
+  --cp-gain: #00ff9c; --cp-loss: #ff3864; --cp-pivot: #00e5ff; --cp-cross: #00e5ff; --cp-crosslabel: #00363d;
+}
+.dark[data-dark='terminal'] body {
+  background-color: rgb(var(--bg));
+  background-image: linear-gradient(rgb(0 229 255 / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(0 229 255 / 0.045) 1px, transparent 1px),
+    radial-gradient(1000px 520px at 50% -10%, rgb(0 229 255 / 0.12), transparent 65%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  background-attachment: fixed;
+}
+.dark[data-dark='terminal'] .bg-card { box-shadow: inset 0 0 0 1px rgb(0 229 255 / 0.18), 0 0 28px -14px rgb(0 229 255 / 0.45); }
+.dark[data-dark='terminal'] .rounded-3xl { border-radius: 10px; }
+.dark[data-dark='terminal'] .rounded-2xl { border-radius: 8px; }
+.dark[data-dark='terminal'] .rounded-xl { border-radius: 6px; }
+.dark[data-dark='terminal'] .num,
+.dark[data-dark='terminal'] h1,
+.dark[data-dark='terminal'] h2,
+.dark[data-dark='terminal'] .uppercase { font-family: ui-monospace, 'JetBrains Mono', 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace; letter-spacing: -0.02em; }
+.dark[data-dark='terminal'] h1 { text-shadow: 0 0 18px rgb(0 229 255 / 0.45); }
+.dark[data-dark='terminal'] .text-mint { text-shadow: 0 0 10px rgb(0 255 156 / 0.35); }
+.dark[data-dark='terminal'] .text-coral { text-shadow: 0 0 10px rgb(255 56 100 / 0.35); }
+.dark[data-dark='terminal'] .bg-accent.text-white { color: #001518; box-shadow: 0 0 18px -4px rgb(0 229 255 / 0.7); }
+.dark[data-dark='terminal'] .glass { background: rgb(var(--bg) / 0.82); border-color: rgb(0 229 255 / 0.25) !important; }
+.dark[data-dark='terminal'] ::selection { background: rgb(0 229 255 / 0.35); }
+
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;

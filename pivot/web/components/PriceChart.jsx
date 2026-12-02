@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, LineSeries, HistogramSeries, createSeriesMarkers, LineStyle } from 'lightweight-charts';
-import { useIsDark } from '../lib.js';
+import { useIsDark, useThemeKey } from '../lib.js';
 import { paletteFor, chartOptions, candleOptions, addWatermark, volumeData } from './chartTheme.js';
 
 const sma = (vals, n) => vals.map((_, i) => (i < n - 1 ? null : vals.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
@@ -28,6 +28,7 @@ const LINES = [
 export default function PriceChart({ candles, vcp, positions = [], height: heightProp, buyZonePct = 0, symbol = '' }) {
   const ref = useRef(null);
   const dark = useIsDark();
+  const themeKey = useThemeKey();
   const compact = typeof window !== 'undefined' && window.innerWidth < 640;
   const height = heightProp || (compact ? 330 : 420);
   const [range, setRange] = useState(compact ? 42 : 130);
@@ -97,7 +98,7 @@ export default function PriceChart({ candles, vcp, positions = [], height: heigh
       ro.disconnect();
       chart.remove();
     };
-  }, [candles, vcp, dark, range, height, positions, compact, buyZonePct, symbol]);
+  }, [candles, vcp, dark, themeKey, range, height, positions, compact, buyZonePct, symbol]);
 
   const last = hover || candles?.[candles.length - 1];
   return (

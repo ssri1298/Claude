@@ -35,7 +35,28 @@ export const PALETTE = {
   },
 };
 
-export const paletteFor = (dark) => (dark ? PALETTE.dark : PALETTE.light);
+/** The chart palette; dark styles can override it with --cp-* CSS variables (see index.css). */
+export function paletteFor(dark) {
+  if (!dark) return PALETTE.light;
+  const css = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const v = (n) => css?.getPropertyValue(n).trim() || null;
+  const base = PALETTE.dark;
+  const gain = v('--cp-gain') || base.gain;
+  const loss = v('--cp-loss') || base.loss;
+  return {
+    ...base,
+    top: v('--cp-top') || base.top,
+    bottom: v('--cp-bottom') || base.bottom,
+    grid: v('--cp-grid') || base.grid,
+    text: v('--cp-text') || base.text,
+    gain,
+    loss,
+    stop: loss,
+    pivot: v('--cp-pivot') || base.pivot,
+    cross: v('--cp-cross') || base.cross,
+    crossLabel: v('--cp-crosslabel') || base.crossLabel,
+  };
+}
 
 /** Chart options shared by the daily and 15-minute charts. */
 export function chartOptions(c, { height, compact, time = false }) {

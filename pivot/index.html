@@ -17,6 +17,7 @@
         var t = localStorage.getItem('pivot-theme') || 'system';
         var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-dark', localStorage.getItem('pivot-dark-style') || 'midnight');
       } catch (e) {}
     </script>
   </head>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ResponsiveContainer, AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, ReferenceArea } from 'recharts';
-import { useApi, useIsDark, cssVar, niceDate } from '../lib.js';
+import { useApi, useIsDark, useThemeKey, cssVar, niceDate } from '../lib.js';
 import { Card, Section, Segmented, Pill, gradeTone } from './ui.jsx';
 
 const PARTS = [
@@ -36,6 +36,7 @@ export default function ScoreHistory({ symbol }) {
   const [range, setRange] = useState(63);
   const { data } = useApi(`/stock/${symbol}/scores?days=${range}`);
   const dark = useIsDark();
+  useThemeKey(); // redraw when the dark style changes
   if (!data) return null;
   const rows = data.rows;
   if (rows.length < 2)

@@ -108,6 +108,29 @@ export function getTheme() {
     return 'system';
   }
 }
+/** Dark-mode looks. 'midnight' is the original pure-black style. */
+export const DARK_STYLES = [
+  { key: 'midnight', name: 'Midnight', note: 'Pure black, classic', bg: '#000000', card: '#1c1c1e', accent: '#8280ff', gain: '#46de78', loss: '#ff7870' },
+  { key: 'terminal', name: 'Terminal', note: 'Techy neon, sharp edges', bg: '#030709', card: '#080f12', accent: '#00e5ff', gain: '#00ff9c', loss: '#ff3864' },
+  { key: 'ocean', name: 'Ocean', note: 'Deep navy and sky blue', bg: '#060c1a', card: '#0e182c', accent: '#56aaff', gain: '#40e0aa', loss: '#ff7078' },
+  { key: 'aurora', name: 'Aurora', note: 'Violet night glow', bg: '#0b0816', card: '#18122a', accent: '#c084fc', gain: '#5eeab4', loss: '#ff6e96' },
+  { key: 'graphite', name: 'Graphite', note: 'Warm charcoal and gold', bg: '#100f0e', card: '#1e1c1a', accent: '#f5b43c', gain: '#78dc82', loss: '#ff7864' },
+];
+export function getDarkStyle() {
+  try {
+    return localStorage.getItem('pivot-dark-style') || 'midnight';
+  } catch {
+    return 'midnight';
+  }
+}
+export function applyDarkStyle(k) {
+  try {
+    localStorage.setItem('pivot-dark-style', k);
+  } catch {
+    /* ignore */
+  }
+  applyTheme(getTheme());
+}
 export function applyTheme(t) {
   try {
     localStorage.setItem('pivot-theme', t);
@@ -115,8 +138,26 @@ export function applyTheme(t) {
     /* ignore */
   }
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', dark);
+  const root = document.documentElement;
+  root.classList.toggle('dark', dark);
+  const style = getDarkStyle();
+  root.setAttribute('data-dark', style);
+  // phone status bar colour follows the theme
+  const bg = dark ? (DARK_STYLES.find((d) => d.key === style) || DARK_STYLES[0]).bg : '#F2F2F7';
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
   window.dispatchEvent(new Event('pivot:theme'));
+}
+/** Changes whenever the light/dark mode or the dark style changes (for charts that must redraw). */
+export function useThemeKey() {
+  const dark = useIsDark();
+  const style = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener('pivot:theme', cb);
+      return () => window.removeEventListener('pivot:theme', cb);
+    },
+    () => document.documentElement.getAttribute('data-dark') || 'midnight',
+  );
+  return dark ? `dark:${style}` : 'light';
 }
 export function useIsDark() {
   return useSyncExternalStore(
