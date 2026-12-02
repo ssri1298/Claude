@@ -1,12 +1,12 @@
 // Stock flags the agents check before buying (refreshed every morning and evening):
-//   results       upcoming quarterly-results dates (NSE board meetings / event calendar)
+//   results       upcoming quarterly-results dates (BSE, Moneycontrol and NSE — see resultsCalendar.js)
 //   surveillance  stocks on NSE's ASM / GSM surveillance lists
 //   bands         circuit band % for stocks with a fixed price band (from Kite quotes)
 //   fno           stocks in the F&O segment (no fixed circuit band)
 // Liquidity (₹ crore traded per day) is computed from daily candles during analysis.
 
-import { parseNseDate } from './holidays.js';
 import { tradingDaysBetween } from './time.js';
+import { fetchResultsCalendar } from './resultsCalendar.js';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 
@@ -21,13 +21,6 @@ export async function nseSession(page = 'https://www.nseindia.com/companies-list
   };
 }
 
-/** "28-Nov-2026" or "2026-11-28" → "2026-11-28" */
-function anyDate(s) {
-  const v = String(s || '').trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
-  return parseNseDate(v.split(' ')[0]);
-}
-
 /** Walk any JSON and collect objects that have a `symbol`-like field. */
 function collectRows(json, out = []) {
   if (Array.isArray(json)) json.forEach((x) => collectRows(x, out));
@@ -35,28 +28,6 @@ function collectRows(json, out = []) {
     if (typeof (json.symbol ?? json.bm_symbol) === 'string') out.push(json);
     else Object.values(json).forEach((x) => collectRows(x, out));
   }
-  return out;
-}
-
-const isResults = (txt) => /result/i.test(String(txt || ''));
-
-/** Upcoming results dates: { SYMBOL: 'YYYY-MM-DD' } (earliest upcoming date per stock). */
-export async function fetchResultsDates(nse, today) {
-  const out = {};
-  const add = (sym, date) => {
-    if (!sym || !date || date < today) return;
-    if (!out[sym] || date < out[sym]) out[sym] = date;
-  };
-  let ok = 0;
-  try {
-    for (const r of collectRows(await nse('/api/event-calendar'))) if (isResults(r.purpose) || isResults(r.bm_desc)) add(r.symbol, anyDate(r.date));
-    ok++;
-  } catch {}
-  try {
-    for (const r of collectRows(await nse('/api/corporate-board-meetings?index=equities'))) if (isResults(r.bm_purpose) || isResults(r.bm_desc)) add(r.bm_symbol || r.symbol, anyDate(r.bm_date || r.date));
-    ok++;
-  } catch {}
-  if (!ok) throw new Error('could not read the NSE results calendar');
   return out;
 }
 
@@ -125,22 +96,25 @@ export async function refreshFlags(ctx, { log } = {}) {
   if (ctx.demo) next = { ...demoFlags(ctx, today), sources: { results: 'demo', surveillance: 'demo', bands: 'demo' } };
   else {
     next.sources = { ...(prev.sources || {}) };
+    // Results calendar: several websites at once, so one blocked site doesn't leave it empty
+    try {
+      const stocks = ctx.db.all('SELECT symbol, name FROM universe WHERE active = 1');
+      const cal = await fetchResultsCalendar({ stocks, today });
+      next.results = cal.results;
+      next.sources.results = new Date().toISOString();
+      next.resultsFrom = cal.used;
+      next.resultsFailed = cal.failed;
+    } catch (e) {
+      next.resultsFrom = [];
+      next.resultsFailed = [{ source: 'all', error: e.message }];
+      problems.push(`results calendar (${e.message})`);
+    }
     try {
       const nse = await nseSession();
-      try {
-        next.results = await fetchResultsDates(nse, today);
-        next.sources.results = new Date().toISOString();
-      } catch (e) {
-        problems.push(`results calendar (${e.message})`);
-      }
-      try {
-        next.surveillance = await fetchSurveillance(nse);
-        next.sources.surveillance = new Date().toISOString();
-      } catch (e) {
-        problems.push(`surveillance lists (${e.message})`);
-      }
+      next.surveillance = await fetchSurveillance(nse);
+      next.sources.surveillance = new Date().toISOString();
     } catch (e) {
-      problems.push(`NSE website (${e.message})`);
+      problems.push(`surveillance lists from NSE (${e.message})`);
     }
     if (ctx.kite?.accessToken) {
       try {
@@ -161,7 +135,7 @@ export async function refreshFlags(ctx, { log } = {}) {
   ctx.db.kvSet('stockFlags', next);
   ctx.flags = buildIndex(next);
   if (problems.length) log?.(`Could not refresh ${problems.join(', ')} — using the last saved lists`, 'warn');
-  else log?.(`Stock filters refreshed: ${Object.keys(next.results || {}).length} upcoming results, ${Object.keys(next.surveillance || {}).length} stocks under surveillance`);
+  else log?.(`Stock filters refreshed: ${Object.keys(next.results || {}).length} upcoming results${next.resultsFrom?.length ? ` (from ${next.resultsFrom.map((u) => u.source).join(', ')})` : ''}, ${Object.keys(next.surveillance || {}).length} stocks under surveillance`);
   return next;
 }
 
@@ -171,7 +145,7 @@ export function loadFlags(ctx) {
 }
 
 function buildIndex(raw) {
-  return { results: raw.results || {}, surveillance: raw.surveillance || {}, bands: raw.bands || {}, fno: new Set(raw.fno || []), updated: raw.updated, sources: raw.sources || {}, problems: raw.problems || [] };
+  return { results: raw.results || {}, surveillance: raw.surveillance || {}, bands: raw.bands || {}, fno: new Set(raw.fno || []), updated: raw.updated, sources: raw.sources || {}, problems: raw.problems || [], resultsFrom: raw.resultsFrom || [], resultsFailed: raw.resultsFailed || [] };
 }
 
 /**

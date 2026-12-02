@@ -297,3 +297,46 @@ test('unclassified stocks get no sector score instead of one giant fake sector',
   assert.ok(un.length && un.every((a) => a.sectorRs === null));
   assert.ok(!res.sectors.some((x) => x.industry === 'Unclassified'));
 });
+
+test('results calendar: dates in every style, names matched to symbols, sources merged', async () => {
+  const { parseAnyDate, nameKey, extractRows, embeddedJson, fetchResultsCalendar } = await import('../server/core/resultsCalendar.js');
+  assert.equal(parseAnyDate('03 Dec 2026'), '2026-12-03');
+  assert.equal(parseAnyDate('03-Dec-2026'), '2026-12-03');
+  assert.equal(parseAnyDate('2026-12-03T00:00:00'), '2026-12-03');
+  assert.equal(parseAnyDate('03/12/2026'), '2026-12-03');
+  assert.equal(parseAnyDate('Dec 3, 2026'), '2026-12-03');
+  assert.equal(nameKey('Tata Consultancy Services Ltd.'), 'tata consultancy services');
+
+  // BSE-style JSON
+  const bse = [
+    { scrip_Code: '500325', short_name: 'RELIANCE', Long_Name: 'Reliance Industries Ltd', meeting_date: '05 Dec 2026', URL: 'x' },
+    { scrip_Code: '532540', short_name: 'TCS', Long_Name: 'Tata Consultancy Services Ltd', meeting_date: '20 Nov 2026' }, // already past
+  ];
+  // Moneycontrol-style page: data inside __NEXT_DATA__, by company name only
+  const html = `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { list: [{ stockName: 'Infosys Limited', resultDate: '2026-12-08', purpose: 'Quarterly Results' }, { stockName: 'Syncom Formulations (India) Ltd', resultDate: '2026-12-04' }, { stockName: 'Some Unknown Co', resultDate: '2026-12-09' }] } } })}</script></html>`;
+  const mc = embeddedJson(html).flatMap((j) => extractRows(j));
+  assert.equal(mc.length, 3);
+  // NSE-style board meetings: purpose must mention results
+  const nse = [{ bm_symbol: 'RELIANCE', bm_date: '04-Dec-2026', bm_purpose: 'Financial Results' }, { bm_symbol: 'INFY', bm_date: '01-Dec-2027', bm_purpose: 'Dividend' }];
+
+  const stocks = [
+    { symbol: 'RELIANCE', name: 'Reliance Industries Limited' },
+    { symbol: 'TCS', name: 'Tata Consultancy Services Limited' },
+    { symbol: 'INFY', name: 'Infosys Limited' },
+    { symbol: 'SYNCOMF', name: 'Syncom Formulations (India) Limited' },
+  ];
+  const cal = await fetchResultsCalendar({
+    stocks,
+    today: '2026-12-02',
+    sources: { BSE: async () => extractRows(bse), Moneycontrol: async () => mc, NSE: async () => extractRows(nse) },
+  });
+  assert.deepEqual(cal.results, { RELIANCE: '2026-12-04', INFY: '2026-12-08', SYNCOMF: '2026-12-04' });
+  assert.deepEqual(cal.used.map((u) => u.source).sort(), ['BSE', 'Moneycontrol', 'NSE']);
+
+  // one site blocked: the others still fill the calendar
+  const part = await fetchResultsCalendar({ stocks, today: '2026-12-02', sources: { BSE: async () => extractRows(bse), NSE: async () => { throw new Error('answered 403'); } } });
+  assert.deepEqual(part.results, { RELIANCE: '2026-12-05' });
+  assert.equal(part.failed[0].source, 'NSE');
+  // every site blocked: a clear error naming each
+  await assert.rejects(() => fetchResultsCalendar({ stocks, today: '2026-12-02', sources: { BSE: async () => { throw new Error('answered 403'); } } }), /BSE answered 403/);
+});

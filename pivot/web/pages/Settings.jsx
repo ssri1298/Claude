@@ -141,7 +141,7 @@ export default function Settings({ query, section }) {
         <Row title="Breakout volume" subtitle="Projected volume vs 50-day average" right={<NumberField value={r.minVolPace} onChange={rule('minVolPace')} suffix="×" step={0.1} width="w-20" />} />
       </Group>
 
-      <Group title="Stock filters" footer="Checked before every buy. Results dates and surveillance lists come from NSE, circuit bands from Zerodha — refreshed every morning and evening.">
+      <Group title="Stock filters" footer="Checked before every buy. Results dates come from BSE, Moneycontrol and NSE (whichever answer), surveillance lists from NSE, circuit bands from Zerodha — refreshed every morning and evening.">
         <Row icon={CalendarOff} iconTone="butter" title="Skip stocks with results coming up" subtitle="One bad result can gap a stock straight through its stop" right={<Toggle checked={!!r.filters?.results?.enabled} onChange={(v) => save({ rules: { filters: { results: { enabled: v } } } })} />} />
         {r.filters?.results?.enabled && <Row title="No new buys within" right={<NumberField value={r.filters.results.daysBefore} onChange={(v) => save({ rules: { filters: { results: { daysBefore: Math.max(0, Math.min(20, v)) } } } })} suffix="days before" width="w-20" />} />}
         <Row title="Skip ASM / GSM stocks" subtitle="NSE surveillance lists — extra margins, trading limits, unreliable breakouts" right={<Toggle checked={!!r.filters?.surveillance} onChange={(v) => save({ rules: { filters: { surveillance: v } } })} />} />
@@ -544,6 +544,12 @@ function FlagsStatus({ f, reload, demo }) {
       subtitle={
         <>
           {f?.updated ? `${f.results} upcoming results · ${f.surveillance} under surveillance · ${f.bands} circuit bands${demo ? ' (demo data)' : ''} · updated ${new Date(f.updated).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Not downloaded yet'}
+          {f?.resultsFrom?.length > 0 && (
+            <span className="block text-mint">Results calendar from {f.resultsFrom.map((u) => `${u.source} (${u.count})`).join(' · ')}</span>
+          )}
+          {f?.resultsFailed?.length > 0 && f?.resultsFrom?.length > 0 && (
+            <span className="block text-ink3">Not available: {f.resultsFailed.map((x) => `${x.source} — ${x.error}`).join(' · ')}</span>
+          )}
           {f?.problems?.length > 0 && <span className="block text-coral">Last refresh had problems: {f.problems.join(', ')}</span>}
           {msg && <span className="block text-ink">{msg}</span>}
         </>

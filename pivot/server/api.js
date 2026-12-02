@@ -461,7 +461,7 @@ export function mountApi(app, ctx, auth, { dbFile, dataDir }) {
       telegram: { ok: !!ctx.telegram?.ok, bot: ctx.telegram?.botName, paired: !!ctx.secrets.telegramChatId, error: ctx.telegram?.error || null },
       kite: { connected: !!ctx.kiteSession.connected, userName: ctx.kiteSession.userName },
       push: { devices: ctx.webpush?.subs?.().length || 0 },
-      flags: { updated: ctx.flags?.updated || null, problems: ctx.flags?.problems || [], results: Object.keys(ctx.flags?.results || {}).length, surveillance: Object.keys(ctx.flags?.surveillance || {}).length, bands: Object.keys(ctx.flags?.bands || {}).length },
+      flags: { updated: ctx.flags?.updated || null, problems: ctx.flags?.problems || [], results: Object.keys(ctx.flags?.results || {}).length, surveillance: Object.keys(ctx.flags?.surveillance || {}).length, bands: Object.keys(ctx.flags?.bands || {}).length, resultsFrom: ctx.flags?.resultsFrom || [], resultsFailed: ctx.flags?.resultsFailed || [] },
       universeCount: db.get('SELECT COUNT(*) AS n FROM universe WHERE active = 1').n,
       universeLabel: universeLabel(ctx.settings.universe),
       historyFrom: db.get('SELECT MIN(date) AS d FROM candles WHERE token = ?', ctx.demo ? 256265 : NIFTY50_TOKEN).d,
